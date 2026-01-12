@@ -18,4 +18,8 @@ spring:
         dialect: org.hibernate.dialect.MySQL8Dialect
 
 # JWT and other app properties go here
+app:
+  jwt:
+    secret: 0123456789ABCDEF0123456789ABCDEF0123456789ABCDEF0123456789ABCDEF
+    expiration-ms: 86400000
 

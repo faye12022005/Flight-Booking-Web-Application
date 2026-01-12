@@ -29,6 +29,9 @@ public class AirportController {
 
     @PostMapping
     public ResponseEntity<AirportResponse> create(@RequestBody AirportRequest req) {
+        var auth = org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication();
+        boolean isAdmin = auth.getAuthorities().stream().anyMatch(a -> a.getAuthority().equals("ROLE_ADMIN"));
+        if (!isAdmin) return ResponseEntity.status(org.springframework.http.HttpStatus.FORBIDDEN).build();
         Airport airport = AirportMapper.toEntity(req);
         Airport saved = airportService.save(airport);
         return ResponseEntity.created(URI.create("/FlightBooking/api/airports/" + saved.getId())).body(AirportMapper.toResponse(saved));
@@ -36,6 +39,9 @@ public class AirportController {
 
     @PutMapping("/{id}")
     public ResponseEntity<AirportResponse> update(@PathVariable Long id, @RequestBody AirportRequest req) {
+        var auth = org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication();
+        boolean isAdmin = auth.getAuthorities().stream().anyMatch(a -> a.getAuthority().equals("ROLE_ADMIN"));
+        if (!isAdmin) return ResponseEntity.status(org.springframework.http.HttpStatus.FORBIDDEN).build();
         return airportService.findById(id).map(existing -> {
             Airport airport = AirportMapper.toEntity(req);
             airport.setId(id);
@@ -45,6 +51,9 @@ public class AirportController {
 
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> delete(@PathVariable Long id) {
+        var auth = org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication();
+        boolean isAdmin = auth.getAuthorities().stream().anyMatch(a -> a.getAuthority().equals("ROLE_ADMIN"));
+        if (!isAdmin) return ResponseEntity.status(org.springframework.http.HttpStatus.FORBIDDEN).build();
         airportService.deleteById(id);
         return ResponseEntity.noContent().build();
     }

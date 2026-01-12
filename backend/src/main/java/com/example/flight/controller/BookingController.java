@@ -15,6 +15,9 @@ import org.springframework.web.bind.annotation.*;
 
 import java.net.URI;
 import java.util.List;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.http.HttpStatus;
 
 @RestController
 @RequestMapping("/api/bookings")
@@ -31,7 +34,11 @@ public class BookingController {
     }
 
     @GetMapping
-    public List<BookingResponse> list() { return bookingService.findAll().stream().map(BookingMapper::toResponse).toList(); }
+    public List<BookingResponse> list() { 
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        boolean isAdmin = auth.getAuthorities().stream().anyMatch(a -> a.getAuthority().equals("ROLE_ADMIN"));
+        if (!isAdmin) throw new org.springframework.web.server.ResponseStatusException(HttpStatus.FORBIDDEN);
+        return bookingService.findAll().stream().map(BookingMapper::toResponse).toList(); }
 
     @GetMapping("/{id}")
     public ResponseEntity<BookingResponse> get(@PathVariable Long id) {
@@ -40,7 +47,13 @@ public class BookingController {
 
     @PostMapping
     public ResponseEntity<BookingResponse> create(@RequestBody BookingRequest req) {
-        User user = userService.findById(req.userId).orElse(null);
+        var optUser = userService.findById(req.userId);
+        if (optUser.isEmpty()) return ResponseEntity.badRequest().build();
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        boolean isAdmin = auth.getAuthorities().stream().anyMatch(a -> a.getAuthority().equals("ROLE_ADMIN"));
+        String current = auth.getName();
+        if (!isAdmin && !optUser.get().getEmail().equalsIgnoreCase(current)) return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+        User user = optUser.get();
         Flight flight = flightService.findById(req.flightId).orElse(null);
         BigDecimal total = (flight != null && flight.getPrice() != null) ? flight.getPrice().multiply(BigDecimal.valueOf(req.seatCount)) : BigDecimal.ZERO;
         Booking booking = BookingMapper.toEntity(req, user, flight, total);
@@ -50,18 +63,33 @@ public class BookingController {
 
     @PutMapping("/{id}")
     public ResponseEntity<BookingResponse> update(@PathVariable Long id, @RequestBody BookingRequest req) {
-        return bookingService.findById(id).map(existing -> {
-            User user = userService.findById(req.userId).orElse(null);
-            Flight flight = flightService.findById(req.flightId).orElse(null);
-            BigDecimal total = (flight != null && flight.getPrice() != null) ? flight.getPrice().multiply(BigDecimal.valueOf(req.seatCount)) : BigDecimal.ZERO;
-            Booking booking = BookingMapper.toEntity(req, user, flight, total);
-            booking.setId(id);
-            return ResponseEntity.ok(BookingMapper.toResponse(bookingService.save(booking)));
-        }).orElse(ResponseEntity.notFound().build());
+        var opt = bookingService.findById(id);
+        if (opt.isEmpty()) 
+            return ResponseEntity.notFound().build();
+        var existing = opt.get();
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        boolean isAdmin = auth.getAuthorities().stream().anyMatch(a -> a.getAuthority().equals("ROLE_ADMIN"));
+        String current = auth.getName();
+        if (!isAdmin && (existing.getUser() == null || !existing.getUser().getEmail().equalsIgnoreCase(current))) 
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+        
+        User user = userService.findById(req.userId).orElse(null);
+        Flight flight = flightService.findById(req.flightId).orElse(null);
+        BigDecimal total = (flight != null && flight.getPrice() != null) ? flight.getPrice().multiply(BigDecimal.valueOf(req.seatCount)) : BigDecimal.ZERO;
+        Booking booking = BookingMapper.toEntity(req, user, flight, total);
+        booking.setId(id);
+        return ResponseEntity.ok(BookingMapper.toResponse(bookingService.save(booking)));
     }
 
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> delete(@PathVariable Long id) {
+        var opt = bookingService.findById(id);
+        if (opt.isEmpty()) return ResponseEntity.notFound().build();
+        var existing = opt.get();
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        boolean isAdmin = auth.getAuthorities().stream().anyMatch(a -> a.getAuthority().equals("ROLE_ADMIN"));
+        String current = auth.getName();
+        if (!isAdmin && (existing.getUser() == null || !existing.getUser().getEmail().equalsIgnoreCase(current))) return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
         bookingService.deleteById(id);
         return ResponseEntity.noContent().build();
     }

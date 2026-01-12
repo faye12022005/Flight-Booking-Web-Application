@@ -35,6 +35,9 @@ public class FlightController {
 
     @PostMapping
     public ResponseEntity<FlightResponse> create(@RequestBody FlightRequest req) {
+        var auth = org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication();
+        boolean isAdmin = auth.getAuthorities().stream().anyMatch(a -> a.getAuthority().equals("ROLE_ADMIN"));
+        if (!isAdmin) return ResponseEntity.status(org.springframework.http.HttpStatus.FORBIDDEN).build();
         Airport dep = airportService.findById(req.departureAirportId).orElse(null);
         Airport dest = airportService.findById(req.destinationAirportId).orElse(null);
         Flight flight = FlightMapper.toEntity(req, dep, dest);
@@ -44,6 +47,9 @@ public class FlightController {
 
     @PutMapping("/{id}")
     public ResponseEntity<FlightResponse> update(@PathVariable Long id, @RequestBody FlightRequest req) {
+        var auth = org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication();
+        boolean isAdmin = auth.getAuthorities().stream().anyMatch(a -> a.getAuthority().equals("ROLE_ADMIN"));
+        if (!isAdmin) return ResponseEntity.status(org.springframework.http.HttpStatus.FORBIDDEN).build();
         return flightService.findById(id).map(existing -> {
             Airport dep = airportService.findById(req.departureAirportId).orElse(null);
             Airport dest = airportService.findById(req.destinationAirportId).orElse(null);
@@ -55,6 +61,9 @@ public class FlightController {
 
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> delete(@PathVariable Long id) {
+        var auth = org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication();
+        boolean isAdmin = auth.getAuthorities().stream().anyMatch(a -> a.getAuthority().equals("ROLE_ADMIN"));
+        if (!isAdmin) return ResponseEntity.status(org.springframework.http.HttpStatus.FORBIDDEN).build();
         flightService.deleteById(id);
         return ResponseEntity.noContent().build();
     }
